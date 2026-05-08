@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "daemon": "^1.1.0",
+    "discord.js": "^14.12.0",
+    "dotenv": "^16.1.4",
     "express": "^5.2.1",
     "ollama": "^0.6.3"
   }

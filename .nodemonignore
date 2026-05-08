@@ -1,0 +1,4 @@
+user.json
+*.log
+node_modules/
+.git
