@@ -1,0 +1,18 @@
+[
+  {
+    "role": "user",
+    "content": "hello, remember my name is wonseok"
+  },
+  {
+    "role": "assistant",
+    "content": "네, 원석님. 사용자님의 성함은 **원석**님이시군요. 기억해 두겠습니다! 😊\n\n혹시 원석님께서 원하시는 것이 있으신가요? 제가 오늘 어떤 것을 도와드릴 수 있을까요?"
+  },
+  {
+    "role": "user",
+    "content": "what is my name?"
+  },
+  {
+    "role": "assistant",
+    "content": "원석님, 사용자님의 성함은 **원석**님이 맞습니다. 😊 제가 잘 기억하고 있습니다!"
+  }
+]

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ollama Chat Form</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --border: #d1d5db;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "Apple SD Gothic Neo", sans-serif;
+      background: radial-gradient(circle at top, #e6fffa 0%, var(--bg) 55%);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: min(680px, 100%);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+
+    p {
+      margin: 0 0 16px;
+      color: var(--muted);
+    }
+
+    form {
+      display: grid;
+      gap: 12px;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 15px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 120px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 15px;
+      resize: vertical;
+    }
+
+    button {
+      width: fit-content;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      background: var(--primary);
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--primary-dark);
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary {
+      background: #334155;
+    }
+
+    .btn-secondary:hover {
+      background: #1e293b;
+    }
+
+    .result {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #f9fafb;
+      white-space: normal;
+      line-height: 1.55;
+      min-height: 56px;
+    }
+
+    .result p {
+      margin: 0 0 10px;
+      color: inherit;
+    }
+
+    .result pre {
+      margin: 0 0 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #e5e7eb;
+      overflow-x: auto;
+    }
+
+    .result code {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 13px;
+    }
+
+    .result pre code {
+      padding: 0;
+      background: transparent;
+      color: inherit;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Ollama 채팅 테스트</h1>
+    <p>메시지를 입력하고 전송하면 <code>/chat</code> POST API를 호출합니다.</p>
+
+    <form id="chatForm">
+      <label for="userId">사용자 ID</label>
+      <input id="userId" name="userId" placeholder="예: wonseok" value="guest" required />
+
+      <label for="message">질문</label>
+      <textarea id="message" name="message" placeholder="예: 안녕? 오늘 날씨 어때?" required></textarea>
+      <div class="row">
+        <button type="submit">전송</button>
+        <button type="button" class="btn-secondary" id="showMemory">기억 보기</button>
+        <button type="button" class="btn-secondary" id="resetMemory">기억 초기화</button>
+      </div>
+    </form>
+
+    <section class="result" id="result">응답이 여기에 표시됩니다.</section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+  <script>
+    const form = document.getElementById("chatForm");
+    const messageInput = document.getElementById("message");
+    const userIdInput = document.getElementById("userId");
+    const showMemoryButton = document.getElementById("showMemory");
+    const resetMemoryButton = document.getElementById("resetMemory");
+    const resultBox = document.getElementById("result");
+
+    function renderPlain(text) {
+      resultBox.textContent = text;
+    }
+
+    function renderMarkdown(markdown) {
+      const html = marked.parse(markdown, { gfm: true, breaks: true });
+      resultBox.innerHTML = DOMPurify.sanitize(html);
+    }
+
+    function formatHistory(history) {
+      if (!Array.isArray(history) || history.length === 0) {
+        return "저장된 기억이 없습니다.";
+      }
+
+      return history
+        .map((item, index) => {
+          const timeText = item.timestamp ? ` (${item.timestamp})` : "";
+          return `### ${index + 1}. ${item.role}${timeText}\n\n${item.content}`;
+        })
+        .join("\n\n");
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const message = messageInput.value.trim();
+      const userId = userIdInput.value.trim();
+
+      if (!userId) {
+        renderPlain("사용자 ID를 입력해 주세요.");
+        return;
+      }
+
+      if (!message) {
+        renderPlain("메시지를 입력해 주세요.");
+        return;
+      }
+
+      renderPlain("응답을 기다리는 중...");
+
+      try {
+        const response = await fetch("/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ message, userId }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          renderPlain(data.error || "요청 처리 중 오류가 발생했습니다.");
+          return;
+        }
+
+        const replyText = data.reply || "응답이 비어 있습니다.";
+        const markdown = `${replyText}\n\n---\n\n현재 기억 메시지 수: **${data.memorySize ?? 0}**`;
+        renderMarkdown(markdown);
+      } catch (error) {
+        console.error(error);
+        renderPlain("네트워크 오류가 발생했습니다.");
+      }
+    });
+
+    showMemoryButton.addEventListener("click", async () => {
+      const userId = userIdInput.value.trim();
+
+      if (!userId) {
+        renderPlain("조회할 사용자 ID를 입력해 주세요.");
+        return;
+      }
+
+      try {
+        const response = await fetch(`/memory?userId=${encodeURIComponent(userId)}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          renderPlain(data.error || "기억 조회 중 오류가 발생했습니다.");
+          return;
+        }
+
+        const markdown = `## 사용자: ${data.userId}\n\n기억 개수: **${data.memorySize}**\n\n### 기억 히스토리\n\n${formatHistory(data.history)}`;
+        renderMarkdown(markdown);
+      } catch (error) {
+        console.error(error);
+        renderPlain("네트워크 오류가 발생했습니다.");
+      }
+    });
+
+    resetMemoryButton.addEventListener("click", async () => {
+      const userId = userIdInput.value.trim();
+
+      if (!userId) {
+        renderPlain("초기화할 사용자 ID를 입력해 주세요.");
+        return;
+      }
+
+      try {
+        const response = await fetch("/memory/reset", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ userId }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          renderPlain(data.error || "초기화 중 오류가 발생했습니다.");
+          return;
+        }
+
+        renderMarkdown(`**${data.userId}** 사용자의 기억을 초기화했습니다.`);
+      } catch (error) {
+        console.error(error);
+        renderPlain("네트워크 오류가 발생했습니다.");
+      }
+    });
+  </script>
+</body>
+</html>
